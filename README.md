@@ -451,7 +451,11 @@ Things that would come next if this moved past a hackathon prototype:
 
 ## FAQ
 
-**Is the model-service a real trained ML model now?**
+*Click a question to expand its answer.*
+
+<details>
+<summary><strong>Is the model-service a real trained ML model now?</strong></summary>
+
 Yes — the Carbon Scheduler Agent runs a `HistGradientBoostingRegressor` (scikit-learn) trained on the real, public
 [PJM Hourly Energy Consumption](https://www.kaggle.com/datasets/robikscube/hourly-energy-consumption) dataset
 (145,362 real hourly load records, PJM East region, 2002–2018), evaluated on a genuinely held-out final year
@@ -460,27 +464,40 @@ predicted load via a documented interpolation between two real EPA eGRID2022 emi
 freely-downloadable live carbon-intensity feed for PJM was reachable to train or serve against directly. The
 deterministic baseline it replaced is kept as an automatic fallback if the trained model file is ever missing. See
 [Models & Decision Logic](#models--decision-logic) for the full accounting of what's real versus modeled.
+</details>
 
-**Is any of this running against real data center hardware?**
+<details>
+<summary><strong>Is any of this running against real data center hardware?</strong></summary>
+
 No — there's no real rack, CRAH unit, or GPU behind it. Every facility telemetry number (power, temperature, GPU
 utilization) comes from a realistic, hand-built fixture dataset (Hall B, Ashburn) with live jitter applied for a
 "live telemetry" feel. The one exception is the Carbon Scheduler Agent's model itself, which is trained on real,
 public historical grid-load data (see [Models & Decision Logic](#models--decision-logic)) — real training data, but
 still not a live feed from this specific facility's hardware. See [Known Limitations](#known-limitations).
+</details>
 
-**Why four agents instead of one optimizer?**
+<details>
+<summary><strong>Why four agents instead of one optimizer?</strong></summary>
+
 So no single failure or bad decision can take down the whole system, and so each decision is traceable to one
 scope and one owner. See [Why This Exists](#why-this-exists) and [Agent Orchestration](src/pages/Agents.tsx).
+</details>
 
-**Does the frontend work if the backend is down?**
+<details>
+<summary><strong>Does the frontend work if the backend is down?</strong></summary>
+
 Yes — every page ships with fixture data baked in and runs standalone. Only the Agent Orchestration and Carbon
 Forecast pages talk to the backend at all, and both fall back to local data within a few seconds if it's
 unreachable. See [Technical Architecture](#technical-architecture).
+</details>
 
-**What happens if I kill an agent's access?**
+<details>
+<summary><strong>What happens if I kill an agent's access?</strong></summary>
+
 Its badge changes to inactive and the API's handoff log stops routing decisions through it — the other three
 agents keep running independently, since none of them hard-depend on each other. See
 [Agent Orchestration](src/pages/Agents.tsx).
+</details>
 
 ---
 
