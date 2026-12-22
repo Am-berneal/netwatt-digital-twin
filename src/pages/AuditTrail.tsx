@@ -5,6 +5,7 @@ const REVIEW = [
   { title: 'Batch-482 deferred 3 hours', body: 'into the 14:00 UTC solar window, cutting projected emissions by 41.6 kgCO₂e.' },
   { title: 'B02-N03 & B02-N04 packing capped', body: 'at 76% while CRAH-04 return air remains above 22.0 °C.' },
   { title: 'GPU-03 excluded from consolidation', body: 'due to missing namespace labels under time-slicing.' },
+  { title: 'Carbon Scheduler deferral windows', body: 'are computed by a model trained on real historical PJM grid-load data — facility telemetry everywhere else in the twin is still a fixture dataset, not live sensors.' },
 ]
 
 const NOT_TESTED = [

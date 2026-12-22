@@ -462,8 +462,11 @@ deterministic baseline it replaced is kept as an automatic fallback if the train
 [Models & Decision Logic](#models--decision-logic) for the full accounting of what's real versus modeled.
 
 **Is any of this running against real data center hardware?**
-No — every number comes from a realistic, hand-built fixture dataset (Hall B, Ashburn) with live jitter applied
-for a "live telemetry" feel. See [Known Limitations](#known-limitations).
+No — there's no real rack, CRAH unit, or GPU behind it. Every facility telemetry number (power, temperature, GPU
+utilization) comes from a realistic, hand-built fixture dataset (Hall B, Ashburn) with live jitter applied for a
+"live telemetry" feel. The one exception is the Carbon Scheduler Agent's model itself, which is trained on real,
+public historical grid-load data (see [Models & Decision Logic](#models--decision-logic)) — real training data, but
+still not a live feed from this specific facility's hardware. See [Known Limitations](#known-limitations).
 
 **Why four agents instead of one optimizer?**
 So no single failure or bad decision can take down the whole system, and so each decision is traceable to one
