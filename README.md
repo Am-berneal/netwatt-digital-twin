@@ -23,6 +23,20 @@ creates — so a "22% carbon win" that quietly raises net facility power 14% get
 > 🏆 Built for the **[Digital Twin Hackathon 2027](#hackathon)** — 1st International Hackathon, submitted under the
 > **AI-Powered Sustainable Data Center Digital Twin** problem statement.
 
+## Prerequisites
+
+| Tool | Needed for |
+|---|---|
+| [Node.js 20+](https://nodejs.org) | Frontend (`npm run dev`/`build`) and the `server/` backend |
+| [npm](https://www.npmjs.com) (bundled with Node) | Installing dependencies for both the frontend and `server/` |
+| [Python 3.12+](https://www.python.org) & `pip` | Running `model-service/` without Docker |
+| [Docker](https://www.docker.com) & [Docker Compose](https://docs.docker.com/compose/) | Running the full 3-container stack with one command |
+
+You only need Node.js to run the frontend by itself — every page works standalone with built-in fixture data.
+Python and Docker are only needed if you want the real backend and model-service running too.
+
+---
+
 ## At a Glance
 
 *For the judges — the 30-second version. Full detail is in every section below.*
@@ -38,6 +52,7 @@ creates — so a "22% carbon win" that quietly raises net facility power 14% get
 
 ## Contents
 
+- [Prerequisites](#prerequisites)
 - [At a Glance](#at-a-glance)
 - [Hackathon](#hackathon)
 - [Problem Statement](#problem-statement)
@@ -48,7 +63,6 @@ creates — so a "22% carbon win" that quietly raises net facility power 14% get
 - [What We Built](#what-we-built)
 - [Technical Architecture](#technical-architecture)
 - [Stack](#stack)
-- [Prerequisites](#prerequisites)
 - [Getting Started](#getting-started)
 - [License](#license)
 
@@ -279,20 +293,6 @@ NetWatt is three containers, each independently replaceable, each degrading grac
 
 ---
 
-## Prerequisites
-
-| Tool | Needed for |
-|---|---|
-| [Node.js 20+](https://nodejs.org) | Frontend (`npm run dev`/`build`) and the `server/` backend |
-| [npm](https://www.npmjs.com) (bundled with Node) | Installing dependencies for both the frontend and `server/` |
-| [Python 3.12+](https://www.python.org) & `pip` | Running `model-service/` without Docker |
-| [Docker](https://www.docker.com) & [Docker Compose](https://docs.docker.com/compose/) | Running the full 3-container stack with one command |
-
-You only need Node.js to run the frontend by itself — every page works standalone with built-in fixture data.
-Python and Docker are only needed if you want the real backend and model-service running too.
-
----
-
 ## Getting Started
 
 ### How to use it — frontend only (no backend required)
@@ -338,4 +338,16 @@ badge instead of "local fallback" — confirming the full stack is wired up end 
 
 ## License
 
-[MIT](LICENSE)
+NetWatt is released under the **[MIT License](LICENSE)** — one of the most permissive open-source licenses
+available. In short:
+
+- ✅ **Free to use** — run it, fork it, or build on it for personal, academic, or commercial purposes.
+- ✅ **Free to modify** — change the code, rebrand it, extend the agents, swap the model-service for a trained one.
+- ✅ **Free to distribute** — share copies, include it in another project, or submit it to another hackathon.
+- 📄 **One condition** — keep the original copyright notice and license text in any copy or substantial portion of
+  the software (see the [`LICENSE`](LICENSE) file for the full text).
+- 🚫 **No warranty** — the software is provided "as is," with no guarantee of fitness for any particular purpose;
+  see [Audit Trail](src/pages/AuditTrail.tsx) for exactly what has and hasn't been tested.
+
+This keeps NetWatt open for judges, collaborators, and future contributors to inspect, run, and build on without
+friction — in the same spirit as the project's own "honestly audited" design philosophy.

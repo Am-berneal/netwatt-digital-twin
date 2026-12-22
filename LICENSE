@@ -1,3 +1,6 @@
+NetWatt — Cooling-Aware GPU Sustainability Digital Twin
+Built for the Digital Twin Hackathon 2027 (AI-Powered Sustainable Data Center Digital Twin problem statement)
+
 MIT License
 
 Copyright (c) 2026 NetWatt contributors
@@ -19,3 +22,25 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+Plain-language summary (not a substitute for the license text above):
+
+NetWatt is free and open-source software. You may use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of it, for personal,
+academic, or commercial purposes, with no royalty or fee owed to the
+original authors. The only requirement is that the copyright notice and
+this permission notice be included in any copy or substantial portion of
+the software that you redistribute.
+
+The software is provided without warranty of any kind. The authors are not
+liable for any damages or issues arising from its use. In the spirit of
+this project's own "honestly audited" design philosophy, users should refer
+to the Audit Trail page (src/pages/AuditTrail.tsx) in the application itself
+for a transparent account of what has been tested and what has not.
+
+Third-party dependencies (React, Express, FastAPI, Tailwind CSS, Framer
+Motion, and others listed in the project's README and package manifests)
+are each distributed under their own respective open-source licenses, which
+remain in effect independently of this license.
