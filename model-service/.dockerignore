@@ -1,3 +1,6 @@
 __pycache__
 *.pyc
 .venv
+# Training script + raw dataset aren't needed at runtime — the Dockerfile only
+# ever COPYs main.py and model/ (which already has the trained .joblib file).
+training

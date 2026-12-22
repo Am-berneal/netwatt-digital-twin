@@ -48,7 +48,7 @@ Python and Docker are only needed if you want the real backend and model-service
 | 🔑 **Key innovation** | The [honest three-way savings comparison](#whats-in-the-twin) (baseline vs. naive-optimized vs. cooling-corrected) — a naive "22% carbon win" that actually *raises* power 8.6% is caught and shown, not hidden. |
 | 📈 **Demonstrated impact** | On the Hall B fixture dataset: a naive optimization raises total facility draw from 2,680 kW → 2,910 kW (**+8.6%**), while the cooling-corrected approach achieves a genuine **20.1% reduction** for the same IT-load savings. |
 | 🏗️ **What's working today** | All 10 frontend pages, a full agent kill-switch system, a live what-if simulator, and a 3-container backend (`web` + `api` + `model-service`) — see [Technical Architecture](#technical-architecture). |
-| 🎯 **Status** | Functional prototype with real fixture telemetry; the model-service is an explicitly-labeled deterministic baseline, not yet trained on historical grid data — see [Audit Trail](src/pages/AuditTrail.tsx) for what's reviewed vs. not yet tested. |
+| 🎯 **Status** | Functional prototype with real fixture telemetry; the model-service runs a real `HistGradientBoostingRegressor` trained on the real PJM East grid-load dataset (test R² 0.55, reported as-measured) — see [Audit Trail](src/pages/AuditTrail.tsx) for what's reviewed vs. not yet tested. |
 
 ## Contents
 
@@ -230,6 +230,13 @@ grounded in how production agentic systems are actually built today rather than 
 ([`server/`](server)), a model-serving tier ([`model-service/`](model-service)), and Docker Compose
 ([`docker-compose.yml`](docker-compose.yml)) — see [Technical Architecture](#technical-architecture) below.
 
+**Training a real model on real data.** The Carbon Scheduler Agent's prediction isn't a placeholder formula dressed
+up to look like a model — it's an actual `HistGradientBoostingRegressor` trained on 145,362 real hourly PJM East
+grid-load records (2002–2018) and evaluated on a genuinely held-out final year, with carbon intensity derived from
+real EPA eGRID emission-rate data rather than invented numbers. See
+[Models & Decision Logic](#models--decision-logic) and [`model-service/training/`](model-service/training) for the
+full pipeline and the real metrics it produced.
+
 **Design and motion polish.** Every page uses [Framer Motion](https://www.framer.com/motion/) for entrance
 staggering, route-level cross-fade transitions, animated count-up stats, a live-ticking UTC clock, live-jittered
 "telemetry" readings, animated charts (bar, line, ring, heatmap), and ambient glow backgrounds — built as a small
@@ -259,11 +266,14 @@ NetWatt is three containers, each independently replaceable, each degrading grac
   Server-Sent-Events stream of jittered telemetry, and the agent kill-switch state
   (`POST /api/agents/:id/toggle`).
 - **[`model-service/`](model-service)** — a separate [FastAPI](https://fastapi.tiangolo.com) container serving the
-  Carbon Scheduler Agent's prediction (`POST /predict/carbon-window`). It's intentionally a **deterministic
-  baseline model, not a trained one** — see
-  [`model-service/model/carbon_window_baseline.py`](model-service/model/carbon_window_baseline.py) for the honesty
-  note on what training it for real would need, in the same spirit as the Audit Trail page's "Not Tested Yet"
-  section. The API calls it with a 1.2s timeout and falls back to its own local formula if the model service is
+  Carbon Scheduler Agent's prediction (`POST /predict/carbon-window`). It runs a **real, trained
+  `HistGradientBoostingRegressor`** fit on the real PJM East hourly grid-load dataset — see
+  [`model-service/model/carbon_window_trained.py`](model-service/model/carbon_window_trained.py) for the honesty
+  note on exactly what's real versus modeled (real load data, a documented EPA eGRID interpolation for carbon
+  intensity), in the same spirit as the Audit Trail page's "Not Tested Yet" section. If the trained artifact is
+  ever missing, it falls back to a deterministic rule-based baseline
+  ([`carbon_window_baseline.py`](model-service/model/carbon_window_baseline.py)) with an identical interface. The
+  API calls the service with a 1.2s timeout and falls back to its own local formula if the model service is
   unreachable, so one container going down never takes the whole stack with it.
 
 ### Key points
@@ -276,9 +286,10 @@ NetWatt is three containers, each independently replaceable, each degrading grac
   "real" answer — it only loses the model-service's confidence score.
 - **Observability over cleverness.** Every API response reports its own `source` (`model-service`, `api-fallback`,
   or `fallback`) so the UI — and a reviewer reading the response — can always tell which tier actually answered.
-- **The model is honestly labeled.** `model-service` is a rule-based baseline standing in for where a trained
-  regression/GBM model would go once historical training data exists — it is never presented as more sophisticated
-  than it is.
+- **The model is honestly labeled.** `model-service` runs a real trained regression/GBM model on real grid-load
+  data, with its own measured test-set metrics reported rather than rounded up — and a documented, non-fabricated
+  approximation (not a verified live feed) for the one piece of this app's use case that has no freely-reachable
+  real-time public data source. See [Models & Decision Logic](#models--decision-logic).
 
 ---
 
@@ -290,15 +301,23 @@ file you can open and read end to end.
 
 | Model / Agent | Type | Status | Inputs | Outputs | Confidence | Source |
 |---|---|---|---|---|---|---|
-| **Carbon Scheduler Agent** (carbon-window baseline) | Deterministic, rule-based baseline — `carbon-window-baseline-v0.3.1` | ✅ Implemented | Hall ID, aggressiveness (0–100) | Deferral window, projected grid intensity, estimated CO₂e savings | 91% (Hall B) / 84% (other halls) — fixed, not yet calibrated | [`model-service/model/carbon_window_baseline.py`](model-service/model/carbon_window_baseline.py) |
+| **Carbon Scheduler Agent** (trained) | `HistGradientBoostingRegressor` (scikit-learn), trained on real PJM East hourly grid-load data — `carbon-window-trained-hgbr-v1.0.0` | ✅ Implemented & trained | Hall ID, aggressiveness (0–100), current UTC time | Deferral window, projected grid intensity, estimated CO₂e savings | 55% — the model's own measured test-set R², not a fixed label (MAE 3,086 MW, MAPE 9.8% on a held-out final year) | [`model-service/model/carbon_window_trained.py`](model-service/model/carbon_window_trained.py), trained by [`training/train_carbon_model.py`](model-service/training/train_carbon_model.py) |
+| Carbon Scheduler Agent (fallback) | Deterministic, rule-based baseline — `carbon-window-baseline-v0.3.1` | ✅ Implemented — used only if the trained model artifact is missing | Hall ID, aggressiveness (0–100) | Deferral window, projected grid intensity, estimated CO₂e savings | 91% (Hall B) / 84% (other halls) — fixed, not calibrated | [`model-service/model/carbon_window_baseline.py`](model-service/model/carbon_window_baseline.py) |
 | **Thermal Guardrail Agent** | Threshold rule engine | ✅ Implemented | Live rack/CRAH telemetry, proposed placement | Cap or veto decision on the scheduler's proposal | 96% | [`src/pages/Agents.tsx`](src/pages/Agents.tsx) |
 | **Compliance Agent** | Threshold rule engine | ✅ Implemented | Power-density & inlet-temperature per consolidation run | Pass / halt decision, breach detail | 99% | [`src/pages/Compliance.tsx`](src/pages/Compliance.tsx) |
 | **Capacity Reclaim Agent** | Threshold + confidence-filter rule engine | ✅ Implemented | GPU utilization, telemetry attribution confidence | Reclaimed GPU-equivalents pool, ranked by node | 88% | [`src/pages/CapacityPool.tsx`](src/pages/CapacityPool.tsx) |
-| Trained regression / GBM carbon-window model | Machine-learned (planned) | 🔜 Not yet built — needs historical grid-intensity + facility-load training data | Same inputs as the baseline, once available | Calibrated prediction interval instead of a fixed confidence constant | — | honesty note inside [`carbon_window_baseline.py`](model-service/model/carbon_window_baseline.py) |
 
-The last row is intentional, not a gap we're hiding: the baseline's `predict()` interface is already shaped so a
-trained model can be swapped in later without touching the API layer or the frontend — see
-[Technical Architecture](#technical-architecture) for how the fallback chain keeps that swap safe.
+The Carbon Scheduler Agent is trained on the real, public **[PJM Hourly Energy Consumption](https://www.kaggle.com/datasets/robikscube/hourly-energy-consumption)**
+dataset (also indexed on [IEEE DataPort](https://ieee-dataport.org/documents/pjm-hourly-energy-consumption), DOI `10.21227/wqg6-9917`) — 145,362 real hourly
+load records for the PJM East region (2002–2018), which covers the mid-Atlantic corridor this app's Ashburn, VA setting sits in. The model predicts real
+grid load from calendar features alone (hour, day-of-week, month, cyclical encodings), evaluated on a genuinely held-out final year it never trained on.
+Predicted load is converted to an estimated gCO₂/kWh curve by interpolating between two real **[EPA eGRID2022](https://www.epa.gov/egrid/summary-data)**
+RFC East (RFCE) subregion emission rates — ~298 gCO₂/kWh at the baseload-weighted rate, ~580 gCO₂/kWh at the non-baseload/marginal rate — rather than a
+fabricated number. That interpolation is a documented approximation (there's no freely-downloadable live, minute-level PJM carbon feed this prototype can
+reach), and the confidence score shown above is the model's own test R², not a hand-picked constant — see the honesty note at the top of
+[`carbon_window_trained.py`](model-service/model/carbon_window_trained.py) for the full accounting of what's real versus modeled. The deterministic
+baseline is kept as a fallback, not deleted: the `predict()` interface is identical on both, so the API layer and frontend never need to know which one
+answered — see [Technical Architecture](#technical-architecture) for how the fallback chain keeps that swap safe.
 
 ---
 
@@ -381,9 +400,14 @@ badge instead of "local fallback" — confirming the full stack is wired up end 
 In the same "honestly audited" spirit as the [Audit Trail](src/pages/AuditTrail.tsx) page, here's what this
 prototype does **not** yet do:
 
-- **The model-service is a deterministic baseline, not a trained model.** It has never seen real historical
-  grid-intensity or facility-load data — see [Models & Decision Logic](#models--decision-logic) for the honesty
-  note on what training it for real would require.
+- **The trained model predicts grid *load* from calendar patterns, not a live carbon feed.** It's a real model
+  trained on real historical PJM East load data (not fabricated), but there's no freely-downloadable live,
+  minute-level PJM carbon-intensity API this prototype can reach — so the gCO₂/kWh curve is derived from
+  predicted load via a documented EPA eGRID interpolation, not a direct carbon measurement. See
+  [Models & Decision Logic](#models--decision-logic) for the full honesty note and the real test-set metrics.
+- **Its test-set R² (0.55) is honest, not impressive.** Calendar-only features (hour, day-of-week, month) explain
+  roughly half the real variance in historical PJM load — adding weather, holidays, and recent-load lag features
+  would meaningfully improve it. The number is reported as-measured rather than rounded up.
 - **All telemetry is fixture data, not live sensors.** Numbers are drawn from a realistic, hand-built Hall B
   (Ashburn) dataset with live jitter applied — there's no actual rack, CRAH unit, or GPU behind it.
 - **Agent "kill-switches" don't yet persist across a backend restart.** Toggling an agent off updates in-memory
@@ -402,9 +426,13 @@ prototype does **not** yet do:
 
 Things that would come next if this moved past a hackathon prototype:
 
-- [ ] **Train a real carbon-window model** — swap the deterministic baseline for a regression/GBM model trained
-  on historical grid-intensity + facility-load telemetry, using the same `predict()` interface so nothing else
-  has to change.
+- [x] **Train a real carbon-window model** — done: a `HistGradientBoostingRegressor` trained on the real PJM East
+  hourly load dataset, with the deterministic baseline kept as a fallback via the same `predict()` interface. See
+  [Models & Decision Logic](#models--decision-logic).
+- [ ] **Add a live carbon-intensity feed** — replace the EPA eGRID interpolation with a real-time grid-carbon API
+  (e.g. a regional ISO's or WattTime's feed) once one is reachable, instead of deriving intensity from predicted load.
+- [ ] **Add weather, holiday, and lag features** — the current model uses calendar features only (test R² 0.55);
+  recent-load lag terms and weather data are the most likely levers to improve it.
 - [ ] **Multi-facility support** — extend beyond the single Hall B (Ashburn) fixture to multiple halls/regions
   with independent CRAH headroom and grid-carbon curves.
 - [ ] **Real sensor integration** — replace fixture telemetry with an actual DCIM/BMS feed (Redfish, SNMP, or a
@@ -420,12 +448,15 @@ Things that would come next if this moved past a hackathon prototype:
 
 ## FAQ
 
-**Why isn't the model-service a real trained ML model?**
-Because we don't have real historical grid-intensity + facility-load data to train on, and shipping a model that
-*looks* sophisticated but is actually guessing would contradict the project's whole premise — that hidden,
-unverified claims are the problem we're solving. The baseline is explicitly labeled, and its interface is shaped
-so a trained model drops in later without changing the API or frontend. See
-[Models & Decision Logic](#models--decision-logic).
+**Is the model-service a real trained ML model now?**
+Yes — the Carbon Scheduler Agent runs a `HistGradientBoostingRegressor` (scikit-learn) trained on the real, public
+[PJM Hourly Energy Consumption](https://www.kaggle.com/datasets/robikscube/hourly-energy-consumption) dataset
+(145,362 real hourly load records, PJM East region, 2002–2018), evaluated on a genuinely held-out final year
+(test MAE 3,086 MW, MAPE 9.8%, R² 0.55 — reported as-measured, not rounded up). Carbon intensity is derived from
+predicted load via a documented interpolation between two real EPA eGRID2022 emission-rate anchors, since no
+freely-downloadable live carbon-intensity feed for PJM was reachable to train or serve against directly. The
+deterministic baseline it replaced is kept as an automatic fallback if the trained model file is ever missing. See
+[Models & Decision Logic](#models--decision-logic) for the full accounting of what's real versus modeled.
 
 **Is any of this running against real data center hardware?**
 No — every number comes from a realistic, hand-built fixture dataset (Hall B, Ashburn) with live jitter applied

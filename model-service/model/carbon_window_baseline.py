@@ -1,13 +1,20 @@
 """
-Carbon-window baseline model.
+Carbon-window baseline model — now the FALLBACK, not the primary model.
 
-Honesty note (same ethos as the app's own Audit Trail "Not Tested Yet"
-section): this is a deterministic, rule-based baseline, NOT a trained
-model. It stands in for where a regression/GBM model — trained on actual
-historical grid-intensity + facility-load telemetry — would be swapped in
-once that training data exists. Keeping the interface (predict()) stable
-means the API layer and the frontend never need to change when that
-model is dropped in.
+As of model/carbon_window_trained.py, there IS a real trained model
+(a scikit-learn HistGradientBoostingRegressor trained on the real, public
+PJM East hourly grid-load dataset — see training/train_carbon_model.py).
+main.py uses that trained model whenever its artifact
+(model/carbon_window_model.joblib) is present, and only falls back to this
+deterministic, rule-based module if it isn't (e.g. a fresh checkout before
+running the training script, or a runtime error loading the model file).
+
+This module is kept deliberately simple and dependency-free (no
+scikit-learn/pandas required) specifically so it can always serve as a
+last-resort fallback, even in a minimal environment. Keeping its
+interface (predict()) identical to the trained module's means the API
+layer and the frontend never need to know or care which one actually
+answered a given request — modelVersion in the response says which.
 """
 
 MODEL_VERSION = "carbon-window-baseline-v0.3.1"

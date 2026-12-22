@@ -1,0 +1,17 @@
+{
+  "trained_at_utc": "2026-12-22T07:44:40.903800+00:00",
+  "algorithm": "sklearn.ensemble.HistGradientBoostingRegressor",
+  "dataset": "PJM Hourly Energy Consumption (PJME, PJM East), Kaggle/IEEE DataPort",
+  "dataset_rows": 145362,
+  "train_rows": 136603,
+  "test_rows": 8759,
+  "test_period": "2017-08-03 to 2018-08-03",
+  "train_seconds": 1.5,
+  "test_mae_mw": 3086.3,
+  "test_rmse_mw": 4071.5,
+  "test_mape_pct": 9.81,
+  "test_r2": 0.5481,
+  "emission_factor_source": "EPA eGRID2022 Summary Tables, RFCE (RFC East) subregion",
+  "baseload_gco2_kwh": 298.2,
+  "marginal_gco2_kwh": 580.0
+}

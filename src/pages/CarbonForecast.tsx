@@ -29,7 +29,7 @@ export function CarbonForecast() {
   const localWindowHours = Math.round(2 + (aggressiveness / 100) * 3)
   const localWindowEnd = 14 + localWindowHours
 
-  type SimResult = { reductionPct: number; projectedIntensity: number; estimatedSavingsKg: number; targetWindowEnd: string; confidence?: number }
+  type SimResult = { reductionPct: number; projectedIntensity: number; estimatedSavingsKg: number; targetWindowStart: string; targetWindowEnd: string; confidence?: number }
   const [sim, setSim] = useState<SimResult | null>(null)
   const [simSource, setSimSource] = useState<'api' | 'fallback' | null>(null)
 
@@ -38,6 +38,7 @@ export function CarbonForecast() {
       reductionPct: localReductionPct,
       projectedIntensity: localProjectedIntensity,
       estimatedSavingsKg: localEstimatedSavings,
+      targetWindowStart: '14:00',
       targetWindowEnd: `${localWindowEnd}:00`,
     }
     const id = setTimeout(() => {
@@ -53,7 +54,11 @@ export function CarbonForecast() {
   const reductionPct = sim?.reductionPct ?? localReductionPct
   const projectedIntensity = sim?.projectedIntensity ?? localProjectedIntensity
   const estimatedSavings = sim?.estimatedSavingsKg ?? localEstimatedSavings
-  const windowEnd = sim ? Number(sim.targetWindowEnd.split(':')[0]) : localWindowEnd
+  // The trained model (model-service) picks a real target window anchored to the
+  // actual current time, not always 14:00-17:00 like the local fallback formula —
+  // so render whatever start/end it actually returned instead of assuming 14:00.
+  const windowStart = sim?.targetWindowStart ?? '14:00'
+  const windowEnd = sim?.targetWindowEnd ?? `${localWindowEnd}:00`
 
   const width = 680
   const height = 220
@@ -220,9 +225,9 @@ export function CarbonForecast() {
         </div>
 
         <div className="grid grid-cols-3 gap-gutter-md pt-gutter-sm border-t border-outline-variant">
-          <motion.div key={`win-${windowEnd}`} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} className="flex flex-col">
+          <motion.div key={`win-${windowStart}-${windowEnd}`} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} className="flex flex-col">
             <span className="font-label text-label-sm text-on-surface-variant">Target Window</span>
-            <span className="font-mono text-mono-md text-on-surface">14:00 – {windowEnd}:00 UTC</span>
+            <span className="font-mono text-mono-md text-on-surface">{windowStart} – {windowEnd} UTC</span>
           </motion.div>
           <motion.div key={`int-${projectedIntensity}`} initial={{ opacity: 0.4 }} animate={{ opacity: 1 }} className="flex flex-col">
             <span className="font-label text-label-sm text-on-surface-variant">Projected Intensity</span>
@@ -239,7 +244,7 @@ export function CarbonForecast() {
         <div className="flex items-center justify-between gap-gutter-md flex-wrap pt-gutter-sm">
           <p className="font-body text-body-sm text-on-surface-variant max-w-xl">
             Applying commits Hall {hall}'s queued BATCH-482 to this window. The Thermal Guardrail Agent still has final veto if rack
-            headroom changes before 14:00 UTC.
+            headroom changes before {windowStart} UTC.
           </p>
           <Button
             variant={applied ? 'secondary' : 'primary'}
@@ -247,7 +252,7 @@ export function CarbonForecast() {
             onClick={() => setApplied(true)}
             disabled={applied}
           >
-            {applied ? `Reschedules Batch-482 to 14:00 UTC · Hall ${hall}` : 'Apply This Scenario'}
+            {applied ? `Reschedules Batch-482 to ${windowStart} UTC · Hall ${hall}` : 'Apply This Scenario'}
           </Button>
         </div>
       </Card>
