@@ -62,6 +62,7 @@ Python and Docker are only needed if you want the real backend and model-service
 - [What's in the Twin](#whats-in-the-twin)
 - [What We Built](#what-we-built)
 - [Technical Architecture](#technical-architecture)
+- [Models & Decision Logic](#models--decision-logic)
 - [Stack](#stack)
 - [Getting Started](#getting-started)
 - [License](#license)
@@ -274,6 +275,26 @@ NetWatt is three containers, each independently replaceable, each degrading grac
 - **The model is honestly labeled.** `model-service` is a rule-based baseline standing in for where a trained
   regression/GBM model would go once historical training data exists — it is never presented as more sophisticated
   than it is.
+
+---
+
+## Models & Decision Logic
+
+Every "model" NetWatt ships with is labeled by what it actually is — no agent claims to be smarter than its
+code. None are black boxes: each has a defined input/output contract, a visible confidence number, and a source
+file you can open and read end to end.
+
+| Model / Agent | Type | Status | Inputs | Outputs | Confidence | Source |
+|---|---|---|---|---|---|---|
+| **Carbon Scheduler Agent** (carbon-window baseline) | Deterministic, rule-based baseline — `carbon-window-baseline-v0.3.1` | ✅ Implemented | Hall ID, aggressiveness (0–100) | Deferral window, projected grid intensity, estimated CO₂e savings | 91% (Hall B) / 84% (other halls) — fixed, not yet calibrated | [`model-service/model/carbon_window_baseline.py`](model-service/model/carbon_window_baseline.py) |
+| **Thermal Guardrail Agent** | Threshold rule engine | ✅ Implemented | Live rack/CRAH telemetry, proposed placement | Cap or veto decision on the scheduler's proposal | 96% | [`src/pages/Agents.tsx`](src/pages/Agents.tsx) |
+| **Compliance Agent** | Threshold rule engine | ✅ Implemented | Power-density & inlet-temperature per consolidation run | Pass / halt decision, breach detail | 99% | [`src/pages/Compliance.tsx`](src/pages/Compliance.tsx) |
+| **Capacity Reclaim Agent** | Threshold + confidence-filter rule engine | ✅ Implemented | GPU utilization, telemetry attribution confidence | Reclaimed GPU-equivalents pool, ranked by node | 88% | [`src/pages/CapacityPool.tsx`](src/pages/CapacityPool.tsx) |
+| Trained regression / GBM carbon-window model | Machine-learned (planned) | 🔜 Not yet built — needs historical grid-intensity + facility-load training data | Same inputs as the baseline, once available | Calibrated prediction interval instead of a fixed confidence constant | — | honesty note inside [`carbon_window_baseline.py`](model-service/model/carbon_window_baseline.py) |
+
+The last row is intentional, not a gap we're hiding: the baseline's `predict()` interface is already shaped so a
+trained model can be swapped in later without touching the API layer or the frontend — see
+[Technical Architecture](#technical-architecture) for how the fallback chain keeps that swap safe.
 
 ---
 
