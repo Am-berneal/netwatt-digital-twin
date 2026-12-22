@@ -307,17 +307,20 @@ file you can open and read end to end.
 | **Compliance Agent** | Threshold rule engine | ✅ Implemented | Power-density & inlet-temperature per consolidation run | Pass / halt decision, breach detail | 99% | [`src/pages/Compliance.tsx`](src/pages/Compliance.tsx) |
 | **Capacity Reclaim Agent** | Threshold + confidence-filter rule engine | ✅ Implemented | GPU utilization, telemetry attribution confidence | Reclaimed GPU-equivalents pool, ranked by node | 88% | [`src/pages/CapacityPool.tsx`](src/pages/CapacityPool.tsx) |
 
-The Carbon Scheduler Agent is trained on the real, public **[PJM Hourly Energy Consumption](https://www.kaggle.com/datasets/robikscube/hourly-energy-consumption)**
-dataset (also indexed on [IEEE DataPort](https://ieee-dataport.org/documents/pjm-hourly-energy-consumption), DOI `10.21227/wqg6-9917`) — 145,362 real hourly
-load records for the PJM East region (2002–2018), which covers the mid-Atlantic corridor this app's Ashburn, VA setting sits in. The model predicts real
-grid load from calendar features alone (hour, day-of-week, month, cyclical encodings), evaluated on a genuinely held-out final year it never trained on.
-Predicted load is converted to an estimated gCO₂/kWh curve by interpolating between two real **[EPA eGRID2022](https://www.epa.gov/egrid/summary-data)**
-RFC East (RFCE) subregion emission rates — ~298 gCO₂/kWh at the baseload-weighted rate, ~580 gCO₂/kWh at the non-baseload/marginal rate — rather than a
-fabricated number. That interpolation is a documented approximation (there's no freely-downloadable live, minute-level PJM carbon feed this prototype can
-reach), and the confidence score shown above is the model's own test R², not a hand-picked constant — see the honesty note at the top of
-[`carbon_window_trained.py`](model-service/model/carbon_window_trained.py) for the full accounting of what's real versus modeled. The deterministic
-baseline is kept as a fallback, not deleted: the `predict()` interface is identical on both, so the API layer and frontend never need to know which one
-answered — see [Technical Architecture](#technical-architecture) for how the fallback chain keeps that swap safe.
+### Inside the trained Carbon Scheduler model
+
+A closer look at exactly what's real versus modeled — nothing here is rounded up or invented:
+
+| | Aspect | Detail |
+|---|---|---|
+| 📊 | **Training dataset** | **[PJM Hourly Energy Consumption](https://www.kaggle.com/datasets/robikscube/hourly-energy-consumption)** — 145,362 real hourly load records for the PJM East region, 2002–2018. Also indexed on [IEEE DataPort](https://ieee-dataport.org/documents/pjm-hourly-energy-consumption) (DOI `10.21227/wqg6-9917`). PJM East covers the mid-Atlantic corridor this app's Ashburn, VA setting sits in. |
+| 🧮 | **Algorithm** | `HistGradientBoostingRegressor` (scikit-learn), fit on calendar features only — hour, day-of-week, month, quarter, weekend flag, and cyclical (sin/cos) encodings of hour-of-day and day-of-year. |
+| ✂️ | **Train / test split** | Final year held out entirely (never seen during training) — the same out-of-time split strategy used in the dataset's own published notebooks. |
+| 📈 | **Real test-set metrics** | **MAE 3,086 MW** · **RMSE 4,072 MW** · **MAPE 9.8%** · **R² 0.55** — calendar-only features explain roughly half the real variance; reported as-measured, not rounded up. |
+| 🌍 | **Carbon-intensity mapping** | Predicted load is interpolated between two real **[EPA eGRID2022](https://www.epa.gov/egrid/summary-data)** RFC East (RFCE) emission rates: **~298 gCO₂/kWh** baseload-weighted, **~580 gCO₂/kWh** non-baseload/marginal — a documented approximation, since no freely-downloadable live, minute-level PJM carbon feed is reachable. |
+| 🎯 | **Confidence score** | The model's own measured test R² (55%), not a hand-picked constant — see the honesty note at the top of [`carbon_window_trained.py`](model-service/model/carbon_window_trained.py) for the full accounting. |
+| 🛟 | **Fallback behavior** | The deterministic baseline is kept, not deleted — identical `predict()` interface on both, so the API layer and frontend never need to know which one answered. See [Technical Architecture](#technical-architecture). |
+| 🔁 | **Reproduce it yourself** | [`model-service/training/train_carbon_model.py`](model-service/training/train_carbon_model.py) — re-runs the full pipeline against the real dataset checked into [`training/data/`](model-service/training/data) and regenerates the model + metrics files. |
 
 ---
 
