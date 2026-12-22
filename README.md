@@ -64,7 +64,11 @@ Python and Docker are only needed if you want the real backend and model-service
 - [Technical Architecture](#technical-architecture)
 - [Models & Decision Logic](#models--decision-logic)
 - [Stack](#stack)
+- [Screenshots](#screenshots)
 - [Getting Started](#getting-started)
+- [Known Limitations](#known-limitations)
+- [Roadmap](#roadmap)
+- [FAQ](#faq)
 - [License](#license)
 
 ---
@@ -314,6 +318,21 @@ trained model can be swapped in later without touching the API layer or the fron
 
 ---
 
+## Screenshots
+
+Real captures of the running app — not mockups — taken straight from the live dev server.
+
+| | |
+|---|---|
+| **[Hero](src/pages/Hero.tsx)** — the headline three-way power-impact comparison | **[Facility Overview](src/pages/Overview.tsx)** — live PUE/CUE and the clickable rack + CRAH thermal map |
+| ![Hero page](public/readme-assets/screenshots/hero.jpg) | ![Facility Overview page](public/readme-assets/screenshots/overview.jpg) |
+| **[Carbon Forecast](src/pages/CarbonForecast.tsx)** — grid-intensity curve and the live what-if simulator | **[Agent Orchestration](src/pages/Agents.tsx)** — the four agents and their live decision pipeline |
+| ![Carbon Forecast page](public/readme-assets/screenshots/carbon-forecast.jpg) | ![Agent Orchestration page](public/readme-assets/screenshots/agents.jpg) |
+| **[Analytics](src/pages/Analytics.tsx)** — the honest baseline/naive/cooling-corrected savings comparison | **[Compliance](src/pages/Compliance.tsx)** — automated thermal-density policy evaluation |
+| ![Analytics page](public/readme-assets/screenshots/analytics.jpg) | ![Compliance page](public/readme-assets/screenshots/compliance.jpg) |
+
+---
+
 ## Getting Started
 
 ### How to use it — frontend only (no backend required)
@@ -354,6 +373,77 @@ cp .env.example .env && npm install && npm run dev
 
 Once all three are running, the **Agent Orchestration** and **Carbon Forecast** pages will show a "netwatt-api"
 badge instead of "local fallback" — confirming the full stack is wired up end to end.
+
+---
+
+## Known Limitations
+
+In the same "honestly audited" spirit as the [Audit Trail](src/pages/AuditTrail.tsx) page, here's what this
+prototype does **not** yet do:
+
+- **The model-service is a deterministic baseline, not a trained model.** It has never seen real historical
+  grid-intensity or facility-load data — see [Models & Decision Logic](#models--decision-logic) for the honesty
+  note on what training it for real would require.
+- **All telemetry is fixture data, not live sensors.** Numbers are drawn from a realistic, hand-built Hall B
+  (Ashburn) dataset with live jitter applied — there's no actual rack, CRAH unit, or GPU behind it.
+- **Agent "kill-switches" don't yet persist across a backend restart.** Toggling an agent off updates in-memory
+  state on the `server/` process; restarting it resets every agent to active.
+- **No authentication or multi-tenant support.** The API has no auth layer — it's a single-facility demo, not a
+  production-ready multi-customer service.
+- **The what-if simulator is illustrative, not predictive.** It recomputes the same deterministic formula live in
+  the browser; it isn't running a real optimizer against the live telemetry stream.
+- **Docker Compose hasn't been build-tested on every platform.** It's been reviewed line by line and the three
+  services' interfaces are verified to match, but a full `docker compose up --build` should be run once before a
+  live demo to catch any platform-specific quirks.
+
+---
+
+## Roadmap
+
+Things that would come next if this moved past a hackathon prototype:
+
+- [ ] **Train a real carbon-window model** — swap the deterministic baseline for a regression/GBM model trained
+  on historical grid-intensity + facility-load telemetry, using the same `predict()` interface so nothing else
+  has to change.
+- [ ] **Multi-facility support** — extend beyond the single Hall B (Ashburn) fixture to multiple halls/regions
+  with independent CRAH headroom and grid-carbon curves.
+- [ ] **Real sensor integration** — replace fixture telemetry with an actual DCIM/BMS feed (Redfish, SNMP, or a
+  vendor API) behind the same `GET /api/live` SSE contract.
+- [ ] **Persistent agent state** — move the kill-switch and decision-log state from in-memory to a real database
+  so it survives a backend restart.
+- [ ] **Authentication & role-based access** — gate the Compliance/Audit Trail views and agent kill-switches
+  behind real user accounts and roles.
+- [ ] **CI pipeline** — add automated `tsc`/`vite build`/`pytest` checks on every push, plus a Docker build check,
+  instead of today's manual verification.
+
+---
+
+## FAQ
+
+**Why isn't the model-service a real trained ML model?**
+Because we don't have real historical grid-intensity + facility-load data to train on, and shipping a model that
+*looks* sophisticated but is actually guessing would contradict the project's whole premise — that hidden,
+unverified claims are the problem we're solving. The baseline is explicitly labeled, and its interface is shaped
+so a trained model drops in later without changing the API or frontend. See
+[Models & Decision Logic](#models--decision-logic).
+
+**Is any of this running against real data center hardware?**
+No — every number comes from a realistic, hand-built fixture dataset (Hall B, Ashburn) with live jitter applied
+for a "live telemetry" feel. See [Known Limitations](#known-limitations).
+
+**Why four agents instead of one optimizer?**
+So no single failure or bad decision can take down the whole system, and so each decision is traceable to one
+scope and one owner. See [Why This Exists](#why-this-exists) and [Agent Orchestration](src/pages/Agents.tsx).
+
+**Does the frontend work if the backend is down?**
+Yes — every page ships with fixture data baked in and runs standalone. Only the Agent Orchestration and Carbon
+Forecast pages talk to the backend at all, and both fall back to local data within a few seconds if it's
+unreachable. See [Technical Architecture](#technical-architecture).
+
+**What happens if I kill an agent's access?**
+Its badge changes to inactive and the API's handoff log stops routing decisions through it — the other three
+agents keep running independently, since none of them hard-depend on each other. See
+[Agent Orchestration](src/pages/Agents.tsx).
 
 ---
 
